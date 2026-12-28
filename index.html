@@ -469,13 +469,6 @@ const S = {
   fanfarria(){this.y(t=>[392,523,659,784].forEach((f,i)=>this.tono(t+i*.1,f,f,i==3?.4:.12,.2,'triangle')))},
 };
 const sonGesto = {lengua:'lengua',risa:'risa',beso:'beso',dedo:'burla',paz:'burla',corazon:'burla',espada:'filo',mago:'magia',elfo:'beso',laud:'laud'};
-function decir(txt){
-  if(mudo||!window.speechSynthesis) return;
-  const vs = speechSynthesis.getVoices().filter(v=>/^es/i.test(v.lang)); if(!vs.length) return;
-  const u = new SpeechSynthesisUtterance(txt);
-  u.voice = vs.find(v=>/AR|MX|419|US/i.test(v.lang))||vs[0]; u.lang=u.voice.lang; u.rate=1.05;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
 
 
 
@@ -708,10 +701,8 @@ function finalMesa(){
   capa.querySelectorAll('.broma').forEach(e=>e.onclick=()=>{S.arranca();fs.find(x=>x[0]===e.dataset.b)[2](++turno)});
   enchufaSalida();
 }
-function cierreMesa(otro){
-  $('#acciones').innerHTML=`<button class="boton sec" id="mas">${px(otro)}</button>${botonSalida('boton sec')}`;
-  $('#mas').onclick=()=>{const f=otro==='Ver el final malo'?finalMalo:finalBueno;f(++turno)}; enchufaSalida();
-}
+// se ve un solo final por partida
+function cierreMesa(){$('#acciones').innerHTML=botonSalida('boton'); enchufaSalida()}
 async function finalBueno(t){
   const czs=[[-30,-20],[48,-14],[-38,8],[56,14],[14,-34]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><g class="${i%2?'f0':'f1'}" style="--v:.6s">${new Lienzo().map(0,0,CZ).borde().svg()}</g></g>`).join('');
   const e=escena('Ya está, pelado. No te pego más. ¿Amigos?','-46 -40',112,102,`<g id="obj" transform="translate(-90 -4)">${amigoCuerpo()}</g><g id="actor">${pelado('llora')}</g><g id="cara" transform="translate(-90 -4)">${amigoCabeza(false)}</g><g id="brazo" style="opacity:0">${brazosAbrazo()}</g><g id="czs" style="opacity:0">${czs}</g>`);
@@ -730,7 +721,7 @@ async function finalBueno(t){
   for(let i=5;i>=0;i--){mueve(-29+i*2,-4-i*3);await espera(60);if(t!==turno)return}
   $('#cara').innerHTML=amigoCabeza(false); e.actor.innerHTML=pelado('sonrojo'); pon('czs',''); S.fanfarria();
   e.yo('¡Amigos para siempre!'); e.el('Te quiero, che. ¡Pero basta de cachetazos!');
-  await espera(1400); if(t===turno) cierreMesa('Ver el final malo');
+  await espera(1400); if(t===turno) cierreMesa();
 }
 async function finalMalo(t){
   const correa=(()=>{const l=new Lienzo();for(let i=0;i<=32;i++)l.rect(34+i,Math.round(40-i*.55+Math.sin(i/32*Math.PI)*7),2,2,i%4<2?'R':'Q');return l.borde().svg()})();
@@ -746,7 +737,7 @@ async function finalMalo(t){
   await espera(1700); if(t!==turno) return;
   pon('correa',''); S.tic(); e.yo('Con correa y todo. Dale, decilo.');
   await espera(1900); if(t!==turno) return;
-  e.el('Soy un neko kawaii'); decir('Soy un neko kawaii');
+  e.el('Soy un neko kawaii');
   await espera(2500); if(t!==turno) return;
   e.yo('¡Golpe final!'); pon('obj','translate(34 -24)');
   await espera(650); if(t!==turno) return;
@@ -755,7 +746,7 @@ async function finalMalo(t){
   pon('obj','',false); e.actor.setAttribute('transform','');
   await espera(700); if(t!==turno) return;
   e.actor.innerHTML=pelado('gatollora'); S.llanto(); e.el('¡¡BUAAAAA!! ¡Miau!');
-  await espera(1900); if(t===turno) cierreMesa('Ver el final bueno');
+  await espera(1900); if(t===turno) cierreMesa();
 }
 
 /* ================= JUEGO ================= */
@@ -782,7 +773,7 @@ function pintaArmas(){
 }
 $('#armas').onclick=e=>{const b=e.target.closest('.arma');if(b&&!b.disabled){arma=ARMAS.find(a=>a.id===b.dataset.id);pintaArmas()}};
 $('#sonido').innerHTML=icono('son',26);
-$('#sonido').onclick=e=>{mudo=!mudo;S.arranca();if(S.sal)S.sal.gain.value=mudo?0:.8;if(mudo&&window.speechSynthesis)speechSynthesis.cancel();
+$('#sonido').onclick=e=>{mudo=!mudo;S.arranca();if(S.sal)S.sal.gain.value=mudo?0:.8;
   const b=e.currentTarget;b.innerHTML=icono(mudo?'mudo':'son',26);b.setAttribute('aria-label',mudo?'Activar sonido':'Silenciar');b.blur()};
 
 /* hoyo: fondo, recorte escalonado y borde de adelante */
@@ -901,7 +892,9 @@ async function derrota(a,t){
 
 /* ================= FINAL DE LA PLAYA (nivel 3) ================= */
 const aLaMesa=()=>{turno++;niv=6;preNivel()};
-const alCiber=()=>{niv=3;preNivel()};
+const alCiber=()=>{turno++;niv=3;preNivel()};
+// una sola broma por victoria: termina la escena y pasa solo al nivel siguiente
+async function sigue(t,n,ir){$('#acciones').innerHTML=px('Vamos al nivel '+n+'…',2);await espera(2600);if(t===turno)ir()}
 function final(){
   ver(`<div class="panel marco">${innerHeight>700?retrato('llora'):''}<h2>${px('¡Venciste al pelado!',chico()?3:4)}</h2>
   <p>${px(puntos+' puntos',chico()?2:3)}</p>
@@ -916,11 +909,10 @@ async function broma(b){
   ver(`<div class="panel marco"><div class="globo marco yo ver">${px(b.yo)}</div><div class="globo marco el">${px(b.el)}</div>
   <svg class="retrato" width="${60*s}" height="${92*s}" viewBox="-2 -27 60 92" role="img" aria-label="El pelado"><g id="actor">${pelado('normal')}</g></svg><div id="acciones"></div></div>`);
   const yo=$('.globo.yo'), el=$('.globo.el'), actor=$('#actor');
-  S.arranca(); decir(b.yo);
+  S.arranca();
   await espera(2700); if(t!==turno) return;
   actor.innerHTML=pelado('duda'); el.classList.add('ver');
   await espera(2300); if(t!==turno) return;
-  if(window.speechSynthesis) speechSynthesis.cancel();
   actor.innerHTML=pelado('duda',b.id);
   await espera(370); b.id==='arena'?S.arena():S.splat();
   await espera(750); if(t!==turno) return;
@@ -928,8 +920,7 @@ async function broma(b){
   actor.innerHTML=pelado('enojado',b.id); actor.querySelectorAll('.cae').forEach(x=>x.style.animation='none');
   S.furia(); yo.innerHTML=px(b.fin); el.innerHTML=px('¡¡GRRRRR!! ¡Te voy a agarrar!');
   await espera(1100); if(t!==turno) return;
-  $('#acciones').innerHTML=`<button class="boton sec" id="mas">${px('Hacerle otra')}</button><button class="boton sec" id="otra">${px('Seguir al nivel 4')}</button>`;
-  $('#mas').onclick=final; $('#otra').onclick=alCiber;
+  sigue(t,4,alCiber);
 }
 
 /* ================= FINAL DEL CIBER (nivel 6) ================= */
@@ -947,15 +938,10 @@ function finalCiber(){
 }
 const botonSalida=c=>`<button class="${c}" id="salir">${px(!guardado&&entra()?'Guardar puntaje':'Jugar de nuevo')}</button>`;
 const enchufaSalida=()=>$('#salir').onclick=()=>{turno++;!guardado&&entra()?iniciales():inicio()};
-function cierreFinal(){
-  $('#acciones').innerHTML=`<button class="boton sec" id="mas">${px('Hacerle otra')}</button><button class="boton sec" id="seguir">${px('Seguir al nivel 7')}</button>`;
-  $('#mas').onclick=()=>{turno++;finalCiber()}; $('#seguir').onclick=aLaMesa;
-}
 function escena(yo,vb,w,h,dentro){
   const s=Math.max(2,Math.min(w>100?3:4,Math.floor((Math.min(innerWidth,596)-62)/w),Math.floor((innerHeight-270)/h)));
   ver(`<div class="panel marco"><div class="globo marco yo ${yo?'ver':''}">${px(yo||'…')}</div><div class="globo marco el">${px('…')}</div>
   <svg class="retrato" width="${w*s}" height="${h*s}" viewBox="${vb} ${w} ${h}" role="img" aria-label="El pelado">${dentro}</svg><div id="acciones"></div></div>`);
-  if(yo) decir(yo);
   return {actor:$('#actor'),yo:m=>{const g=$('.globo.yo');g.classList.add('ver');g.innerHTML=px(m)},el:m=>{const g=$('.globo.el');g.classList.add('ver');g.innerHTML=px(m)}};
 }
 const pon=(id,tr,ver=true)=>{const e=$('#'+id);e.setAttribute('transform',tr);e.style.opacity=ver?1:0};
@@ -989,7 +975,7 @@ async function finalCoca(t){
   pon('obj','',false); e.actor.setAttribute('transform',''); e.el('¡¡Ayyy!!');
   await espera(1100); if(t!==turno) return;
   e.actor.innerHTML=pelado('enojado'); S.furia(); e.yo('¡Gracias, pelado!'); e.el('¡¡La nuca NO!! ¡¡GRRRRR!!');
-  await espera(1100); if(t===turno) cierreFinal();
+  await espera(1100); if(t===turno) sigue(t,7,aLaMesa);
 }
 
 /* 2) lo llama Rosa: se levanta, le ponemos el pie y se cae */
@@ -1031,7 +1017,7 @@ async function finalRosa(t){
   S.caida(); e.yo('¡Uy! ¿Te tropezaste?'); pon('estr','translate(118 32)');
   await espera(900); if(t!==turno) return;
   e.el('¡¡GRRRRR!! ¡Mi nariz! ¡Ni existe Rosa!'); S.furia();
-  await espera(1100); if(t===turno) cierreFinal();
+  await espera(1100); if(t===turno) sigue(t,7,aLaMesa);
 }
 
 /* 3) sin decir nada: beso en la pelada */
@@ -1047,7 +1033,7 @@ async function finalBeso(t){
   for(let y=-4;y>=-48;y-=6){pon('obj',`translate(0 ${y})`);await espera(50);if(t!==turno)return}
   await espera(400); if(t!==turno) return;
   e.el('¡¿Eh?! Bueno… ¡No se lo cuentes a nadie!');
-  await espera(1100); if(t===turno) cierreFinal();
+  await espera(1100); if(t===turno) sigue(t,7,aLaMesa);
 }
 
 /* ================= RANKING COMO EN LOS ARCADES ================= */
